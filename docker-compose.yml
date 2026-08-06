@@ -1,3 +1,5 @@
+# Local development only. Production runs on Azure Container Apps / AKS
+# with config sourced from Key Vault - see Deliverable 3/6.
 version: "3.8"
 
 services:
@@ -5,19 +7,34 @@ services:
     build: .
     ports:
       - "3000:3000"
-    environment:
-      - NODE_ENV=production
+    env_file:
+      - .env
+    depends_on:
+      db:
+        # Waits for Postgres to report healthy (not just "container
+        # started") before the app starts - the app's own /readyz still
+        # exists for the orchestrator's ongoing checks in Deliverable 3,
+        # this just avoids a noisy failed-connection loop on first boot.
+        condition: service_healthy
 
   db:
     image: postgres:15
+    # Bound to loopback only - was previously bound to 0.0.0.0, exposing
+    # the local dev database to the network.
     ports:
-      - "0.0.0.0:5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
-      - POSTGRES_USER=vexaradmin
-      - POSTGRES_PASSWORD=V3xar@2024!Prod
-      - POSTGRES_DB=vexar_fleet
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-change-me-locally}
+      - POSTGRES_DB=${DB_NAME:-vexar_fleet}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-vexar_fleet}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
 volumes:
   pgdata:

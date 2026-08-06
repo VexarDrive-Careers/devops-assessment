@@ -1,15 +1,26 @@
 {
   "name": "vexar-fleet-ping-service",
-  "version": "0.1.0",
-  "description": "VexarDrive Fleet Ping Service (assessment starter)",
+  "version": "0.2.0",
+  "description": "VexarDrive Fleet Ping Service",
   "main": "server.js",
+  "engines": {
+    "node": ">=24.0.0 <25.0.0"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "echo \"no tests configured\""
+    "test": "echo \"no automated tests configured - see technical report, section: known limitations\" && exit 0"
   },
   "dependencies": {
     "express": "^4.19.2",
     "pg": "^8.11.5",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "dotenv": "^16.4.5",
+    "helmet": "^7.1.0",
+    "pino": "^9.2.0",
+    "pino-http": "^10.1.0",
+    "express-rate-limit": "^7.3.1"
+  },
+  "devDependencies": {
+    "pino-pretty": "^11.2.1"
   }
 }
