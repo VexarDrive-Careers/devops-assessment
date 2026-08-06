@@ -1,112 +1,97 @@
 # Fleet Ping Service
 
-The Fleet Ping Service is a Node.js/Express backend service used to receive vehicle location updates and handle driver authentication.
+Node.js/Express backend that receives vehicle location pings and handles
+driver login, backed by PostgreSQL. This version has been hardened for
+production as part of the VexarDrive DevOps & Cloud Infrastructure
+Engineer assessment - see `docs/TECHNICAL_REPORT.md` for the full writeup
+of what was found, what changed, and why.
 
-The service uses PostgreSQL for persistent storage and is containerized using Docker.
+## Start here
 
-## Technology Stack
+| Deliverable | Where |
+|---|---|
+| Technical report (read this first) | `docs/TECHNICAL_REPORT.md` |
+| Architecture diagram | `docs/ARCHITECTURE.md` |
+| Database operations | `docs/DATABASE_OPERATIONS.md` |
+| Security model | `docs/SECURITY.md` |
+| Monitoring & alerts | `docs/MONITORING.md` |
+| Infrastructure as Code (Terraform) | `infra/terraform/` (see its own README) |
+| CI/CD pipeline | `.github/workflows/ci-cd.yml` |
 
-* Node.js
-* Express.js
-* PostgreSQL
-* Docker
-* GitHub Actions
+## Technology stack
 
-## API Endpoints
+Node.js 22, Express, PostgreSQL, Docker, GitHub Actions, Terraform, Azure
+(Container Apps, Database for PostgreSQL Flexible Server, Key Vault,
+Container Registry, Monitor).
 
-The service currently provides endpoints for:
+## API endpoints
 
-* Driver login
-* Vehicle location ping ingestion
-* Fleet ping retrieval
+- `POST /api/auth/login` - driver login, returns a short-lived JWT
+- `POST /api/fleet/ping` - vehicle location ping ingestion (requires JWT)
+- `GET /api/admin/drivers` - admin driver listing (requires JWT with
+  `role: "admin"`)
+- `GET /health` - liveness probe
+- `GET /ready` - readiness probe (checks DB connectivity)
 
-Refer to the application source for endpoint definitions, request formats, and current behavior.
-
-## Prerequisites
-
-To run the service locally, ensure you have:
-
-* Node.js
-* npm
-* PostgreSQL
-
-Alternatively, the application and database can be started using Docker Compose.
-
-## Local Setup
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Configure the required environment variables using the provided environment configuration.
-
-Start the application:
+## Local setup
 
 ```bash
-node server.js
-```
-
-The service will start on the configured application port.
-
-## Database
-
-The service uses PostgreSQL.
-
-The initial database structure is available in:
-
-```text
-schema.sql
-```
-
-Apply the schema to your local PostgreSQL instance before running the application.
-
-## Docker
-
-The repository includes:
-
-```text
-Dockerfile
-docker-compose.yml
-```
-
-To start the application using Docker Compose:
-
-```bash
+cp .env.example .env   # then edit DB_PASSWORD / JWT_SECRET for local use
 docker compose up --build
 ```
 
+This starts the app and a local Postgres instance (schema auto-applied on
+first run) with the app reachable at `http://localhost:3000`. No public
+Postgres port is exposed by default - see the comment in
+`docker-compose.yml` if you need one for local debugging.
+
+To run without Docker:
+
+```bash
+npm install
+cp .env.example .env   # point DB_HOST at your local Postgres instance
+psql -f schema.sql <your local db>
+npm start
+```
+
+## Tests
+
+```bash
+npm install
+npm test
+```
+
+Unit tests cover the pure validation logic (`validators.js`) and require no
+database or secrets.
+
 ## Configuration
 
-Application configuration is managed through environment variables.
-
-Review the existing configuration and application source to determine the variables required to run the service.
+All configuration is via environment variables - see `.env.example` for the
+full list. The process refuses to start if any required secret
+(`DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_SECRET`) is missing,
+rather than falling back to an insecure default. In Azure, these are
+injected from Key Vault via the Container App's managed identity - see
+`docs/SECURITY.md`.
 
 ## CI/CD
 
-A GitHub Actions workflow is included in the repository.
+`.github/workflows/ci-cd.yml` runs Test → Build → Security Scan
+(Trivy) → Containerize (push to ACR) → Deploy to dev → Verify → **manual
+approval** → Deploy to prod → Verify, on every push to `main`. See
+`docs/TECHNICAL_REPORT.md` for the rollback procedure.
 
-Changes pushed to the `main` branch currently trigger the configured deployment workflow.
-
-## Repository Structure
+## Repository structure
 
 ```text
 .
-├── .github/
-│   └── workflows/
+├── .github/workflows/ci-cd.yml
+├── docs/                  # architecture, security, database, monitoring, report
+├── infra/terraform/        # Azure infrastructure as code
+├── test/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── schema.sql
 ├── server.js
-├── package.json
-└── README.md
+├── validators.js
+└── package.json
 ```
-
-## Assessment Context
-
-This repository is provided as part of the **VexarDrive Technologies DevOps & Cloud Infrastructure Engineer Technical Assessment**.
-
-Review the repository in its current state before making changes.
-
-Your assessment brief contains the requirements, expected deliverables, and submission instructions.
