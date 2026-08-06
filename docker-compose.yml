@@ -1,23 +1,49 @@
-version: "3.8"
+# Local development only. Production runs on Azure Container Apps +
+# Azure Database for PostgreSQL - see infra/terraform. This file exists so
+# an engineer can `docker compose up` and get a working stack without
+# touching cloud credentials.
 
 services:
   app:
     build: .
     ports:
       - "3000:3000"
+    env_file:
+      - .env
     environment:
-      - NODE_ENV=production
+      - NODE_ENV=development
+      - DB_HOST=db
+      - DB_PORT=5432
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   db:
-    image: postgres:15
-    ports:
-      - "0.0.0.0:5432:5432"
+    image: postgres:16-alpine
+    # No published port to the host by default - the app reaches it over
+    # the internal compose network only. Uncomment below only for local
+    # debugging with a DB client, and never do this in production (the
+    # original file bound 0.0.0.0:5432, exposing Postgres to the internet
+    # on any host where a firewall wasn't separately configured).
+    # ports:
+    #   - "127.0.0.1:5432:5432"
     environment:
-      - POSTGRES_USER=vexaradmin
-      - POSTGRES_PASSWORD=V3xar@2024!Prod
-      - POSTGRES_DB=vexar_fleet
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   pgdata:
